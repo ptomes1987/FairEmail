@@ -1691,6 +1691,9 @@ public class Helper {
     }
 
     static String humanReadableByteCount(long bytes, boolean si) {
+        if (bytes == 0)
+            return "0 B";
+
         int sign = (int) Math.signum(bytes);
         bytes = Math.abs(bytes);
 
@@ -1698,9 +1701,21 @@ public class Helper {
         if (bytes < unit)
             return sign * bytes + " B";
 
-        int exp = (int) (Math.log(bytes) / Math.log(unit));
-        String pre = (si ? "kMGTPE" : "KMGTPE").charAt(exp - 1) + (si ? "" : "i");
-        return df.format(sign * bytes / Math.pow(unit, exp)) + " " + pre + "B";
+        String preString = (si ? "kMGTPE" : "KMGTPE");
+        int exp = 0;
+        long n = bytes;
+        while (n >= unit && exp < preString.length()) {
+            n /= unit;
+            exp++;
+        }
+
+        String pre = preString.charAt(exp - 1) + (si ? "" : "i");
+
+        double value = bytes;
+        for (int i = 0; i < exp; i++)
+            value /= unit;
+
+        return df.format(sign * value) + " " + pre + "B";
     }
 
     static boolean isPrintableChar(char c) {
