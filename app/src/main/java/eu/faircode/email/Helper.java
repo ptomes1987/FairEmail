@@ -1691,16 +1691,19 @@ public class Helper {
     }
 
     static String humanReadableByteCount(long bytes, boolean si) {
-        int sign = (int) Math.signum(bytes);
-        bytes = Math.abs(bytes);
-
         int unit = (si ? 1000 : 1024);
-        if (bytes < unit)
-            return sign * bytes + " B";
+        if (bytes > -unit && bytes < unit)
+            return bytes + " B";
 
-        int exp = (int) (Math.log(bytes) / Math.log(unit));
+        double value = (double) bytes;
+        int exp = 0;
+        while (Math.abs(value) >= unit && exp < 6) {
+            value /= unit;
+            exp++;
+        }
+
         String pre = (si ? "kMGTPE" : "KMGTPE").charAt(exp - 1) + (si ? "" : "i");
-        return df.format(sign * bytes / Math.pow(unit, exp)) + " " + pre + "B";
+        return df.format(value) + " " + pre + "B";
     }
 
     static boolean isPrintableChar(char c) {
