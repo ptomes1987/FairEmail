@@ -142,7 +142,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.DateFormat;
-import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -1684,8 +1683,6 @@ public class Helper {
 
     // Formatting
 
-    private static final DecimalFormat df = new DecimalFormat("@@");
-
     static String humanReadableByteCount(long bytes) {
         return humanReadableByteCount(bytes, true);
     }
@@ -1698,9 +1695,25 @@ public class Helper {
         if (bytes < unit)
             return sign * bytes + " B";
 
-        int exp = (int) (Math.log(bytes) / Math.log(unit));
+        int exp = 0;
+        double val = bytes;
+        while (val >= unit && exp < 6) {
+            val /= unit;
+            exp++;
+        }
+
         String pre = (si ? "kMGTPE" : "KMGTPE").charAt(exp - 1) + (si ? "" : "i");
-        return df.format(sign * bytes / Math.pow(unit, exp)) + " " + pre + "B";
+
+        // Format to 2 significant digits
+        String s;
+        if (val < 9.95)
+            s = String.format(Locale.getDefault(), "%.1f", val);
+        else if (val < 99.5)
+            s = String.format(Locale.getDefault(), "%.0f", val);
+        else
+            s = String.format(Locale.getDefault(), "%.0f", Math.round(val / 10.0) * 10.0);
+
+        return s + " " + pre + "B";
     }
 
     static boolean isPrintableChar(char c) {
