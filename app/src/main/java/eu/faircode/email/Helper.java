@@ -142,7 +142,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.DateFormat;
-import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -1684,23 +1683,30 @@ public class Helper {
 
     // Formatting
 
-    private static final DecimalFormat df = new DecimalFormat("@@");
-
     static String humanReadableByteCount(long bytes) {
         return humanReadableByteCount(bytes, true);
     }
 
+    // Optimized for performance and thread safety (avoiding static DecimalFormat)
     static String humanReadableByteCount(long bytes, boolean si) {
-        int sign = (int) Math.signum(bytes);
-        bytes = Math.abs(bytes);
+        int unit = si ? 1000 : 1024;
+        if (bytes > -unit && bytes < unit)
+            return bytes + " B";
 
-        int unit = (si ? 1000 : 1024);
-        if (bytes < unit)
-            return sign * bytes + " B";
+        long absBytes = bytes == Long.MIN_VALUE ? Long.MAX_VALUE : Math.abs(bytes);
 
-        int exp = (int) (Math.log(bytes) / Math.log(unit));
+        double val = absBytes;
+        int exp = 0;
+        while (val >= unit && exp < 6) {
+            val /= unit;
+            exp++;
+        }
+
+        if (bytes < 0)
+            val = -val;
+
         String pre = (si ? "kMGTPE" : "KMGTPE").charAt(exp - 1) + (si ? "" : "i");
-        return df.format(sign * bytes / Math.pow(unit, exp)) + " " + pre + "B";
+        return String.format(Locale.getDefault(), "%.1f %sB", val, pre);
     }
 
     static boolean isPrintableChar(char c) {
