@@ -1684,23 +1684,39 @@ public class Helper {
 
     // Formatting
 
-    private static final DecimalFormat df = new DecimalFormat("@@");
+    private static final ThreadLocal<DecimalFormat> df = new ThreadLocal<DecimalFormat>() {
+        @Override
+        protected DecimalFormat initialValue() {
+            return new DecimalFormat("@@");
+        }
+    };
 
     static String humanReadableByteCount(long bytes) {
         return humanReadableByteCount(bytes, true);
     }
 
     static String humanReadableByteCount(long bytes, boolean si) {
-        int sign = (int) Math.signum(bytes);
-        bytes = Math.abs(bytes);
-
         int unit = (si ? 1000 : 1024);
-        if (bytes < unit)
-            return sign * bytes + " B";
+        long absBytes = bytes < 0 ? -bytes : bytes;
+        if (bytes == Long.MIN_VALUE)
+            absBytes = Long.MAX_VALUE;
 
-        int exp = (int) (Math.log(bytes) / Math.log(unit));
+        if (absBytes < unit)
+            return bytes + " B";
+
+        int exp = 0;
+        double value = (double) absBytes;
+
+        while (value >= unit && exp < 6) {
+            value /= unit;
+            exp++;
+        }
+
         String pre = (si ? "kMGTPE" : "KMGTPE").charAt(exp - 1) + (si ? "" : "i");
-        return df.format(sign * bytes / Math.pow(unit, exp)) + " " + pre + "B";
+        if (bytes < 0)
+            value = -value;
+
+        return df.get().format(value) + " " + pre + "B";
     }
 
     static boolean isPrintableChar(char c) {
