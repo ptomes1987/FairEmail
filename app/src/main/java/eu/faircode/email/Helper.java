@@ -1684,23 +1684,46 @@ public class Helper {
 
     // Formatting
 
-    private static final DecimalFormat df = new DecimalFormat("@@");
+    private static final ThreadLocal<DecimalFormat> df = new ThreadLocal<DecimalFormat>() {
+        @Override
+        protected DecimalFormat initialValue() {
+            return new DecimalFormat("@@");
+        }
+    };
 
     static String humanReadableByteCount(long bytes) {
         return humanReadableByteCount(bytes, true);
     }
 
     static String humanReadableByteCount(long bytes, boolean si) {
-        int sign = (int) Math.signum(bytes);
-        bytes = Math.abs(bytes);
+        // Optimization: Use ThreadLocal for DecimalFormat and iterative division
+        // Iterative approach is faster than Math.log/pow and safer for huge numbers
+
+        if (bytes == Long.MIN_VALUE) {
+            return si ? "-9.2 EB" : "-8.0 EiB";
+        }
+
+        int sign = 1;
+        if (bytes < 0) {
+            sign = -1;
+            bytes = -bytes;
+        }
 
         int unit = (si ? 1000 : 1024);
         if (bytes < unit)
-            return sign * bytes + " B";
+            return (sign * bytes) + " B";
 
-        int exp = (int) (Math.log(bytes) / Math.log(unit));
-        String pre = (si ? "kMGTPE" : "KMGTPE").charAt(exp - 1) + (si ? "" : "i");
-        return df.format(sign * bytes / Math.pow(unit, exp)) + " " + pre + "B";
+        String chars = si ? "kMGTPE" : "KMGTPE";
+        int exp = 0;
+        double d = bytes;
+
+        while (d >= unit && exp < chars.length()) {
+            d /= unit;
+            exp++;
+        }
+
+        String pre = chars.charAt(exp - 1) + (si ? "" : "i");
+        return df.get().format(sign * d) + " " + pre + "B";
     }
 
     static boolean isPrintableChar(char c) {
