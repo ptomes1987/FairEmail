@@ -1684,7 +1684,13 @@ public class Helper {
 
     // Formatting
 
-    private static final DecimalFormat df = new DecimalFormat("@@");
+    // Use ThreadLocal to ensure thread safety without synchronization overhead
+    private static final ThreadLocal<DecimalFormat> df = new ThreadLocal<DecimalFormat>() {
+        @Override
+        protected DecimalFormat initialValue() {
+            return new DecimalFormat("@@");
+        }
+    };
 
     static String humanReadableByteCount(long bytes) {
         return humanReadableByteCount(bytes, true);
@@ -1700,7 +1706,7 @@ public class Helper {
 
         int exp = (int) (Math.log(bytes) / Math.log(unit));
         String pre = (si ? "kMGTPE" : "KMGTPE").charAt(exp - 1) + (si ? "" : "i");
-        return df.format(sign * bytes / Math.pow(unit, exp)) + " " + pre + "B";
+        return df.get().format(sign * bytes / Math.pow(unit, exp)) + " " + pre + "B";
     }
 
     static boolean isPrintableChar(char c) {
@@ -2336,11 +2342,19 @@ public class Helper {
         return hex(bytes);
     }
 
+    // Optimized for performance: direct char array manipulation avoids String.format overhead
+    private static final char[] HEX_ARRAY = "0123456789abcdef".toCharArray();
+    private static final char[] HEX_ARRAY_UPPER = "0123456789ABCDEF".toCharArray();
+
     static String hex(byte[] bytes) {
-        StringBuilder sb = new StringBuilder();
-        for (byte b : bytes)
-            sb.append(String.format("%02x", b));
-        return sb.toString();
+        if (bytes == null) return null;
+        char[] hexChars = new char[bytes.length * 2];
+        for (int j = 0; j < bytes.length; j++) {
+            int v = bytes[j] & 0xFF;
+            hexChars[j * 2] = HEX_ARRAY[v >>> 4];
+            hexChars[j * 2 + 1] = HEX_ARRAY[v & 0x0F];
+        }
+        return new String(hexChars);
     }
 
     static String getFingerprint(Context context) {
@@ -2355,10 +2369,13 @@ public class Helper {
             byte[] cert = info.signatures[0].toByteArray();
             MessageDigest digest = MessageDigest.getInstance(hash);
             byte[] bytes = digest.digest(cert);
-            StringBuilder sb = new StringBuilder();
-            for (byte b : bytes)
-                sb.append(String.format("%02X", b));
-            return sb.toString();
+            char[] hexChars = new char[bytes.length * 2];
+            for (int j = 0; j < bytes.length; j++) {
+                int v = bytes[j] & 0xFF;
+                hexChars[j * 2] = HEX_ARRAY_UPPER[v >>> 4];
+                hexChars[j * 2 + 1] = HEX_ARRAY_UPPER[v & 0x0F];
+            }
+            return new String(hexChars);
         } catch (Throwable ex) {
             Log.e(ex);
             return null;
@@ -2789,10 +2806,7 @@ public class Helper {
         md.update(digest);
         digest = md.digest();
 
-        StringBuilder sb = new StringBuilder();
-        for (byte b : digest)
-            sb.append(String.format("%02x", b));
-        return sb.toString();
+        return hex(digest);
     }
 
     // Miscellaneous
