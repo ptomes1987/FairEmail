@@ -2336,17 +2336,26 @@ public class Helper {
         return hex(bytes);
     }
 
+    // Optimized hex conversion using lookup table to avoid String.format overhead
+    private static final char[] HEX_ARRAY = "0123456789abcdef".toCharArray();
+
     static String hex(byte[] bytes) {
-        StringBuilder sb = new StringBuilder();
-        for (byte b : bytes)
-            sb.append(String.format("%02x", b));
-        return sb.toString();
+        char[] hexChars = new char[bytes.length * 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int v = bytes[i] & 0xFF;
+            hexChars[i * 2] = HEX_ARRAY[v >>> 4];
+            hexChars[i * 2 + 1] = HEX_ARRAY[v & 0x0F];
+        }
+        return new String(hexChars);
     }
 
     static String getFingerprint(Context context) {
         return getFingerprint(context, "SHA1");
     }
 
+    private static final char[] HEX_ARRAY_UPPER = "0123456789ABCDEF".toCharArray();
+
+    // Optimized hex conversion (uppercase)
     static String getFingerprint(Context context, String hash) {
         try {
             PackageManager pm = context.getPackageManager();
@@ -2355,10 +2364,13 @@ public class Helper {
             byte[] cert = info.signatures[0].toByteArray();
             MessageDigest digest = MessageDigest.getInstance(hash);
             byte[] bytes = digest.digest(cert);
-            StringBuilder sb = new StringBuilder();
-            for (byte b : bytes)
-                sb.append(String.format("%02X", b));
-            return sb.toString();
+            char[] hexChars = new char[bytes.length * 2];
+            for (int i = 0; i < bytes.length; i++) {
+                int v = bytes[i] & 0xFF;
+                hexChars[i * 2] = HEX_ARRAY_UPPER[v >>> 4];
+                hexChars[i * 2 + 1] = HEX_ARRAY_UPPER[v & 0x0F];
+            }
+            return new String(hexChars);
         } catch (Throwable ex) {
             Log.e(ex);
             return null;
@@ -2789,10 +2801,7 @@ public class Helper {
         md.update(digest);
         digest = md.digest();
 
-        StringBuilder sb = new StringBuilder();
-        for (byte b : digest)
-            sb.append(String.format("%02x", b));
-        return sb.toString();
+        return hex(digest);
     }
 
     // Miscellaneous
